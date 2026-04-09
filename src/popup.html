@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>note 表インサーター</title>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+
+<header>
+  <div class="logo">T</div>
+  <h1>note 表インサーター</h1>
+  <span>v0.1</span>
+</header>
+
+<main>
+  <!-- テーブル設定 -->
+  <div class="section-label">テーブル設定</div>
+  <div class="col-row">
+    <label>列数</label>
+    <div class="col-controls">
+      <button class="col-btn" id="col-minus">−</button>
+      <span id="col-count">3</span>
+      <button class="col-btn" id="col-plus">＋</button>
+    </div>
+    <div class="style-controls">
+      <label>テーマ</label>
+      <select id="theme-select">
+        <option value="dark">ダーク</option>
+        <option value="light" selected>ライト</option>
+        <option value="green">グリーン</option>
+        <option value="blue">ブルー</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- テーブルエディタ -->
+  <div class="table-editor">
+    <table id="table-grid"></table>
+  </div>
+
+  <!-- 行操作 -->
+  <div class="row-controls">
+    <button class="small-btn" id="add-row">＋ 行を追加</button>
+    <button class="small-btn danger" id="del-row">− 最終行を削除</button>
+  </div>
+
+  <!-- プレビュー -->
+  <div class="section-label">画像プレビュー</div>
+  <div class="preview-wrap">
+    <canvas id="preview-canvas"></canvas>
+  </div>
+
+  <!-- アクション -->
+  <div class="actions">
+    <button class="btn-insert" id="btn-copy-image">📋 画像をクリップボードにコピー</button>
+  </div>
+  <p class="hint">コピー後、noteエディタで <kbd>Ctrl+V</kbd> / <kbd>⌘+V</kbd> で貼り付け</p>
+
+  <div id="status"></div>
+</main>
+
+<script src="popup.js"></script>
+</body>
+</html>
