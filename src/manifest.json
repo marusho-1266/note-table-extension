@@ -3,7 +3,7 @@
   "name": "note 表インサーター",
   "version": "0.1",
   "description": "noteの記事に美しいデータ比較表を画像として貼り付けられるツール",
-  "permissions": ["activeTab", "clipboardWrite"],
+  "permissions": ["clipboardWrite"],
   "action": {
     "default_popup": "popup.html",
     "default_icon": {
