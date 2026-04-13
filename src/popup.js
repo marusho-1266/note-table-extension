@@ -245,6 +245,105 @@ function showStatus(msg, isError) {
   setTimeout(() => { el.textContent = ''; el.className = ''; }, 4000);
 }
 
+// ===== Markdown 表の取り込み（docs/変更概要_Markdown表貼り付け.md） =====
+const MAX_COLS = 7;
+
+function splitRowToCells(line) {
+  const parts = line.split('|').map((c) => c.trim());
+  if (parts.length && parts[0] === '') parts.shift();
+  if (parts.length && parts[parts.length - 1] === '') parts.pop();
+  return parts;
+}
+
+function isSeparatorRow(line) {
+  const core = splitRowToCells(line);
+  if (core.length < 2) return false;
+  return core.every((c) => /^[\s:\-]*$/.test(c));
+}
+
+function normalizeCellContent(s) {
+  let t = String(s ?? '');
+  t = t.replace(/`([^`]*)`/g, '$1');
+  t = t.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1');
+  t = t.replace(/\*\*/g, '');
+  return t;
+}
+
+function extractFirstTableBlock(text) {
+  const lines = String(text ?? '').split(/\r?\n/);
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i];
+    const t = line.trim();
+    if (t !== '' && line.includes('|')) break;
+    i++;
+  }
+  if (i >= lines.length) return null;
+  const block = [];
+  while (i < lines.length) {
+    const line = lines[i];
+    const t = line.trim();
+    if (t === '') break;
+    if (!line.includes('|')) break;
+    block.push(line);
+    i++;
+  }
+  return block.length ? block : null;
+}
+
+function parseMarkdownTable(text) {
+  const block = extractFirstTableBlock(text);
+  if (!block) {
+    return { ok: false, error: '表ブロックが見つかりません。先頭に | を含む行が必要です。' };
+  }
+  const dataLines = block.filter((line) => !isSeparatorRow(line));
+  if (dataLines.length === 0) {
+    return { ok: false, error: '有効な表行がありません。' };
+  }
+  const cellRows = dataLines.map(splitRowToCells);
+  const maxColsRaw = cellRows.reduce((m, row) => Math.max(m, row.length), 0);
+  if (maxColsRaw < 1) {
+    return { ok: false, error: '列が解釈できませんでした。' };
+  }
+  if (dataLines.length < 2) {
+    return { ok: false, error: '本文行が1行以上必要です（ヘッダーだけでは取り込めません）。' };
+  }
+  const truncated = maxColsRaw > MAX_COLS;
+  const colCount = Math.min(maxColsRaw, MAX_COLS);
+  const grid = cellRows.map((cells) => {
+    const padded = [...cells];
+    while (padded.length < maxColsRaw) padded.push('');
+    const sliced = padded.slice(0, colCount);
+    return sliced.map(normalizeCellContent);
+  });
+  return {
+    ok: true,
+    colCount,
+    rowCount: grid.length,
+    grid,
+    truncated,
+  };
+}
+
+function applyMarkdownImport() {
+  const ta = document.getElementById('markdown-paste');
+  const parsed = parseMarkdownTable(ta.value);
+  if (!parsed.ok) {
+    showStatus(parsed.error, true);
+    return;
+  }
+  cols = parsed.colCount;
+  rows = parsed.rowCount;
+  tableData = parsed.grid.map((r) => [...r]);
+  document.getElementById('col-count').textContent = String(cols);
+  renderTable();
+  let msg = '✓ Markdown 表を取り込みました';
+  if (parsed.truncated) {
+    msg += '（列を7列に切り詰めました）';
+  }
+  showStatus(msg, false);
+}
+
 // ===== イベントリスナー =====
 document.getElementById('col-minus').addEventListener('click', () => {
   if (cols <= 1) return;
@@ -281,6 +380,7 @@ document.getElementById('theme-select').addEventListener('change', (e) => {
 });
 
 document.getElementById('btn-copy-image').addEventListener('click', copyImageToClipboard);
+document.getElementById('btn-import-md').addEventListener('click', applyMarkdownImport);
 
 // 初期化
 initTable();

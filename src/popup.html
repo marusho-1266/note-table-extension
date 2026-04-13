@@ -10,7 +10,7 @@
 <header>
   <div class="logo">T</div>
   <h1>note 表インサーター</h1>
-  <span>v0.1</span>
+  <span>v0.2</span>
 </header>
 
 <main>
@@ -33,6 +33,17 @@
       </select>
     </div>
   </div>
+
+  <details class="markdown-import-details">
+    <summary class="markdown-import-summary"><span class="markdown-import-summary-label">Markdown 表を貼り付け</span></summary>
+    <div class="markdown-import-body">
+      <div class="markdown-import">
+        <textarea id="markdown-paste" rows="5" placeholder="GFM 形式の表を貼り付け…（先頭の表のみ取り込み。セル内の \| は未対応）" spellcheck="false"></textarea>
+        <button type="button" class="small-btn markdown-import-btn" id="btn-import-md">取り込み</button>
+      </div>
+      <p class="markdown-import-hint">表の前後に説明文があっても、先頭の連続した表行だけを読み取ります。空行でブロックが終わります。</p>
+    </div>
+  </details>
 
   <!-- テーブルエディタ -->
   <div class="table-editor">
