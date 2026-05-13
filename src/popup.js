@@ -4,6 +4,9 @@ let rows = 3;
 let tableData = [];
 let currentTheme = 'light';
 
+/** @type {{ kind:'row'|'col', index: number } | null} HTML5 dragover では getData 不可なため dragstart で保持 */
+let activeDnd = null;
+
 // ===== テーマ定義 =====
 const THEMES = {
   light: {
@@ -65,15 +68,99 @@ function initTable() {
   renderTable();
 }
 
+function moveRowToIndex(from, insertBefore) {
+  if (from < 0 || from >= rows) return;
+  if (insertBefore < 0 || insertBefore > rows) return;
+  if (insertBefore === from || insertBefore === from + 1) return;
+  const next = [...tableData];
+  const [moved] = next.splice(from, 1);
+  let adj = insertBefore;
+  if (from < insertBefore) adj--;
+  next.splice(adj, 0, moved);
+  tableData = next;
+  rows = tableData.length;
+  renderTable();
+}
+
+function moveColumnToIndex(from, insertBefore) {
+  if (from < 0 || from >= cols) return;
+  if (insertBefore < 0 || insertBefore > cols) return;
+  if (insertBefore === from || insertBefore === from + 1) return;
+  tableData = tableData.map((row) => {
+    const r = [...row];
+    const [moved] = r.splice(from, 1);
+    let adj = insertBefore;
+    if (from < insertBefore) adj--;
+    r.splice(adj, 0, moved);
+    return r;
+  });
+  renderTable();
+}
+
+function clearDndIndicators(grid) {
+  grid.querySelectorAll('tr.grid-data-row').forEach((tr) => {
+    tr.classList.remove('dnd-indicator-row-before', 'dnd-indicator-row-after', 'dnd-indicator-row-middle');
+  });
+  grid.querySelectorAll('td[data-ci]').forEach((td) => {
+    td.classList.remove(
+      'dnd-indicator-col-before',
+      'dnd-indicator-col-after',
+      'dnd-indicator-col-band',
+    );
+  });
+}
+
 function renderTable() {
   const grid = document.getElementById('table-grid');
   grid.innerHTML = '';
+
+  const trHandles = document.createElement('tr');
+  trHandles.className = 'grid-col-handle-row';
+  const corner = document.createElement('td');
+  corner.className = 'grid-corner-cell';
+  trHandles.appendChild(corner);
+
+  for (let ci = 0; ci < cols; ci++) {
+    const td = document.createElement('td');
+    td.className = 'grid-col-handle-cell';
+    td.dataset.ci = String(ci);
+
+    const h = document.createElement('span');
+    h.className = 'col-drag-handle';
+    h.draggable = cols > 1;
+    h.setAttribute('tabindex', cols > 1 ? '0' : '-1');
+    h.setAttribute('aria-label', `列を並べ替え（列 ${ci + 1}）`);
+    h.title = `列をドラッグして順序変更（${ci + 1}列目）`;
+
+    td.appendChild(h);
+    trHandles.appendChild(td);
+  }
+  grid.appendChild(trHandles);
+
   tableData.forEach((row, ri) => {
     const tr = document.createElement('tr');
+    tr.className = 'grid-data-row';
+    if (ri === 0) tr.classList.add('grid-header-row');
+    tr.dataset.ri = String(ri);
+
+    const opTd = document.createElement('td');
+    opTd.className = 'grid-row-handle-cell';
+    const rh = document.createElement('span');
+    rh.className = 'row-drag-handle';
+    rh.draggable = rows > 1;
+    rh.setAttribute('tabindex', rows > 1 ? '0' : '-1');
+    rh.setAttribute('aria-label', `行を並べ替え（${ri === 0 ? 'ヘッダー行' : `行 ${ri}`}）`);
+    rh.title = '上下縁〜行前／行の後へ挿す。広い中央付近〜元の順に応じて並べ替え';
+    rh.dataset.ri = String(ri);
+    opTd.appendChild(rh);
+    tr.appendChild(opTd);
+
     row.forEach((cell, ci) => {
       const td = document.createElement('td');
+      td.dataset.ci = String(ci);
       const input = document.createElement('textarea');
       input.value = cell;
+      input.draggable = false;
       input.placeholder = ri === 0 ? `ヘッダー${ci + 1}` : 'セル';
       input.rows = 1;
       input.addEventListener('input', (e) => {
@@ -88,10 +175,141 @@ function renderTable() {
   drawPreview();
 }
 
+/** 行ドロップ: 縦方向を三段（細い上下＝明示的に前後へ／太い中央＝ソース位置に応じて挿す） */
+const ROW_DND_TOP_FRAC = 0.25;
+const ROW_DND_BOTTOM_FRAC = 0.25;
+
+function rowDropBand(clientY, rect) {
+  const t = rect.height <= 0 ? 0 : (clientY - rect.top) / rect.height;
+  if (t < ROW_DND_TOP_FRAC) return 'before';
+  if (t > 1 - ROW_DND_BOTTOM_FRAC) return 'after';
+  return 'middle';
+}
+
+/** @returns {number|null} insertBefore に渡す値。null は移動不要 */
+function computeRowInsertBefore(srcRi, tgtRi, band) {
+  if (band === 'before') return tgtRi;
+  if (band === 'after') return tgtRi + 1;
+  if (srcRi === tgtRi) return null;
+  if (srcRi < tgtRi) return tgtRi + 1;
+  return tgtRi;
+}
+
+function initTableDnDDelegation() {
+  const grid = document.getElementById('table-grid');
+
+  grid.addEventListener('dragstart', (e) => {
+    const colH = e.target.closest('.col-drag-handle');
+    const rowH = e.target.closest('.row-drag-handle');
+    if (!colH && !rowH) return;
+
+    if (colH) {
+      const td = colH.closest('td[data-ci]');
+      const ix = Number(td?.dataset.ci ?? -1);
+      if (ix < 0) return;
+      activeDnd = { kind: 'col', index: ix };
+      try {
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', 'col-drag');
+      } catch (_) {}
+    } else if (rowH) {
+      activeDnd = { kind: 'row', index: Number(rowH.dataset.ri) };
+      try {
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', 'row-drag');
+      } catch (_) {}
+    }
+
+    document.body.classList.add('has-dnd-active');
+    if (colH) document.body.classList.add('has-col-drag');
+  });
+
+  grid.addEventListener('dragover', (e) => {
+    if (!activeDnd) return;
+    if (activeDnd.kind === 'row') {
+      const tr = e.target.closest('tr.grid-data-row');
+      if (!tr) {
+        clearDndIndicators(grid);
+        return;
+      }
+      e.preventDefault();
+      try {
+        e.dataTransfer.dropEffect = 'move';
+      } catch (_) {}
+      clearDndIndicators(grid);
+      const ri = Number(tr.dataset.ri);
+      const rect = tr.getBoundingClientRect();
+      const band = rowDropBand(e.clientY, rect);
+      if (band === 'before') tr.classList.add('dnd-indicator-row-before');
+      else if (band === 'after') tr.classList.add('dnd-indicator-row-after');
+      else tr.classList.add('dnd-indicator-row-middle');
+      return;
+    }
+    const tdCol = e.target.closest('td.grid-col-handle-cell[data-ci]');
+    if (!activeDnd || activeDnd.kind !== 'col' || !tdCol) {
+      clearDndIndicators(grid);
+      return;
+    }
+    e.preventDefault();
+    try {
+      e.dataTransfer.dropEffect = 'move';
+    } catch (_) {}
+    clearDndIndicators(grid);
+    const ci = Number(tdCol.dataset.ci);
+    grid.querySelectorAll(`td[data-ci="${ci}"]`).forEach((td) => td.classList.add('dnd-indicator-col-band'));
+  });
+
+  grid.addEventListener('drop', (e) => {
+    if (!activeDnd) return;
+    try {
+      e.preventDefault();
+    } catch (_) {}
+    clearDndIndicators(grid);
+
+    if (activeDnd.kind === 'row') {
+      const tr = e.target.closest('tr.grid-data-row');
+      if (!tr) return;
+      const srcRi = activeDnd.index;
+      const tgtRi = Number(tr.dataset.ri);
+      const rect = tr.getBoundingClientRect();
+      const band = rowDropBand(e.clientY, rect);
+      const insertBefore = computeRowInsertBefore(srcRi, tgtRi, band);
+      if (insertBefore !== null) {
+        moveRowToIndex(srcRi, insertBefore);
+      }
+      return;
+    }
+
+    const tdCol = e.target.closest('td.grid-col-handle-cell[data-ci]');
+    if (!activeDnd || activeDnd.kind !== 'col' || !tdCol) return;
+    const srcCi = activeDnd.index;
+    const tgtCi = Number(tdCol.dataset.ci);
+    const rect = tdCol.getBoundingClientRect();
+    const left = e.clientX < rect.left + rect.width / 2;
+    let insertBefore = left ? tgtCi : tgtCi + 1;
+    moveColumnToIndex(srcCi, insertBefore);
+  });
+
+  grid.addEventListener('dragend', () => {
+    activeDnd = null;
+    document.body.classList.remove('has-dnd-active', 'has-col-drag');
+    clearDndIndicators(grid);
+  });
+}
+
 // ===== Canvas描画 =====
 function drawPreview() {
   const canvas = document.getElementById('preview-canvas');
+  if (!canvas) {
+    console.error('note-table-extension: #preview-canvas not found');
+    return;
+  }
   const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    console.error('note-table-extension: preview canvas getContext("2d") returned null');
+    showStatus('プレビューを描画できません（2D コンテキストが利用できません）', true);
+    return;
+  }
   const theme = THEMES[currentTheme];
 
   const PAD = 20;               // 外側余白
@@ -240,8 +458,14 @@ async function copyImageToClipboard() {
 
 function showStatus(msg, isError) {
   const el = document.getElementById('status');
+  if (!el) return;
   el.textContent = msg;
   el.className = isError ? 'error' : '';
+  if (msg) {
+    requestAnimationFrame(() => {
+      el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    });
+  }
   setTimeout(() => { el.textContent = ''; el.className = ''; }, 4000);
 }
 
@@ -283,4 +507,5 @@ document.getElementById('theme-select').addEventListener('change', (e) => {
 document.getElementById('btn-copy-image').addEventListener('click', copyImageToClipboard);
 
 // 初期化
+initTableDnDDelegation();
 initTable();
