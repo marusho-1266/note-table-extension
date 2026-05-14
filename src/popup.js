@@ -97,6 +97,53 @@ function moveColumnToIndex(from, insertBefore) {
   renderTable();
 }
 
+/**
+ * ヘッダー td の範囲で clientX が「どの列の上にあるか」を返す。
+ * 戻り n（=cols）は「末尾の右外」による追加（末尾へ挿す）。
+ * td の隙間にいるときは両隣ヘッダの中点で振り分け。
+ */
+function columnTargetIndexFromPointerX(grid, clientX) {
+  const cells = [...grid.querySelectorAll('tr.grid-col-handle-row td.grid-col-handle-cell[data-ci]')];
+  cells.sort((a, b) => Number(a.dataset.ci) - Number(b.dataset.ci));
+  const rects = cells.map((el) => el.getBoundingClientRect());
+  const n = rects.length;
+  if (n === 0) return 0;
+  if (clientX < rects[0].left) return 0;
+  if (clientX > rects[n - 1].right) return n;
+
+  for (let k = 0; k < n; k++) {
+    const r = rects[k];
+    if (clientX >= r.left && clientX <= r.right) return k;
+  }
+
+  for (let k = 0; k < n - 1; k++) {
+    const lo = rects[k].right;
+    const hi = rects[k + 1].left;
+    if (clientX > lo && clientX < hi) {
+      const mid = (lo + hi) / 2;
+      return clientX < mid ? k : k + 1;
+    }
+  }
+
+  return n - 1;
+}
+
+/**
+ * 「列 targetCol（0..cols-1）の場所へ」ドロップしたときの insertBefore を返す。
+ * moveColumnToIndex の意味は「元の並びで insertBefore 列の手前へ挿す」。
+ * - from < targetCol: target の「位置」を占めたいので、target の右へ（insertBefore = targetCol + 1）
+ * - from > targetCol: target の「位置」を占めたいので、target の左へ（insertBefore = targetCol）
+ * - targetCol === from: 同じ位置のため移動不要
+ * - targetCol === cols: 末尾の右外へドロップ（明示的に末尾へ）
+ * @returns {number|null} null は移動不要
+ */
+function resolveColumnInsertFromTarget(from, targetCol) {
+  if (targetCol < 0 || targetCol > cols) return null;
+  if (targetCol === cols) return cols;
+  if (targetCol === from) return null;
+  return from < targetCol ? targetCol + 1 : targetCol;
+}
+
 function clearDndIndicators(grid) {
   grid.querySelectorAll('tr.grid-data-row').forEach((tr) => {
     tr.classList.remove('dnd-indicator-row-before', 'dnd-indicator-row-after', 'dnd-indicator-row-middle');
@@ -195,6 +242,7 @@ function computeRowInsertBefore(srcRi, tgtRi, band) {
   return tgtRi;
 }
 
+
 function initTableDnDDelegation() {
   const grid = document.getElementById('table-grid');
 
@@ -204,7 +252,7 @@ function initTableDnDDelegation() {
     if (!colH && !rowH) return;
 
     if (colH) {
-      const td = colH.closest('td[data-ci]');
+      const td = colH.closest('td.grid-col-handle-cell[data-ci]');
       const ix = Number(td?.dataset.ci ?? -1);
       if (ix < 0) return;
       activeDnd = { kind: 'col', index: ix };
@@ -245,8 +293,8 @@ function initTableDnDDelegation() {
       else tr.classList.add('dnd-indicator-row-middle');
       return;
     }
-    const tdCol = e.target.closest('td.grid-col-handle-cell[data-ci]');
-    if (!activeDnd || activeDnd.kind !== 'col' || !tdCol) {
+    if (activeDnd.kind !== 'col') return;
+    if (!e.target.closest('#table-grid')) {
       clearDndIndicators(grid);
       return;
     }
@@ -255,8 +303,10 @@ function initTableDnDDelegation() {
       e.dataTransfer.dropEffect = 'move';
     } catch (_) {}
     clearDndIndicators(grid);
-    const ci = Number(tdCol.dataset.ci);
-    grid.querySelectorAll(`td[data-ci="${ci}"]`).forEach((td) => td.classList.add('dnd-indicator-col-band'));
+    const tgt = columnTargetIndexFromPointerX(grid, e.clientX);
+    const indicatorCi = tgt < cols ? tgt : cols - 1;
+    grid.querySelectorAll(`td[data-ci="${indicatorCi}"]`).forEach((td) => td.classList.add('dnd-indicator-col-band'));
+    grid.querySelectorAll(`td[data-ci="${indicatorCi}"]`).forEach((td) => td.classList.add('dnd-indicator-col-band'));
   });
 
   grid.addEventListener('drop', (e) => {
@@ -280,14 +330,11 @@ function initTableDnDDelegation() {
       return;
     }
 
-    const tdCol = e.target.closest('td.grid-col-handle-cell[data-ci]');
-    if (!activeDnd || activeDnd.kind !== 'col' || !tdCol) return;
+    if (activeDnd.kind !== 'col') return;
     const srcCi = activeDnd.index;
-    const tgtCi = Number(tdCol.dataset.ci);
-    const rect = tdCol.getBoundingClientRect();
-    const left = e.clientX < rect.left + rect.width / 2;
-    let insertBefore = left ? tgtCi : tgtCi + 1;
-    moveColumnToIndex(srcCi, insertBefore);
+    const tgt = columnTargetIndexFromPointerX(grid, e.clientX);
+    const insertBefore = resolveColumnInsertFromTarget(srcCi, tgt);
+    if (insertBefore !== null) moveColumnToIndex(srcCi, insertBefore);
   });
 
   grid.addEventListener('dragend', () => {
