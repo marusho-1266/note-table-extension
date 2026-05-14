@@ -10,7 +10,7 @@
 <header>
   <div class="logo">T</div>
   <h1>note 表インサーター</h1>
-  <span>v0.2</span>
+  <span>v0.3</span>
 </header>
 
 <main>
@@ -22,15 +22,6 @@
       <button class="col-btn" id="col-minus">−</button>
       <span id="col-count">3</span>
       <button class="col-btn" id="col-plus">＋</button>
-    </div>
-    <div class="style-controls">
-      <label>テーマ</label>
-      <select id="theme-select">
-        <option value="dark">ダーク</option>
-        <option value="light" selected>ライト</option>
-        <option value="green">グリーン</option>
-        <option value="blue">ブルー</option>
-      </select>
     </div>
   </div>
 
@@ -57,7 +48,19 @@
   </div>
 
   <!-- プレビュー -->
-  <div class="section-label">画像プレビュー</div>
+  <div class="section-label section-label--with-actions">
+    <span class="section-label__title">画像プレビュー</span>
+    <span class="section-label__divider" aria-hidden="true"></span>
+    <div class="preview-theme-controls">
+      <label for="theme-select">テーマ</label>
+      <select id="theme-select">
+        <option value="dark">ダーク</option>
+        <option value="light" selected>ライト</option>
+        <option value="green">グリーン</option>
+        <option value="blue">ブルー</option>
+      </select>
+    </div>
+  </div>
   <div class="preview-wrap">
     <canvas id="preview-canvas"></canvas>
   </div>
