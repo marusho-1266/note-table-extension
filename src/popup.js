@@ -222,24 +222,45 @@ function renderTable() {
   drawPreview();
 }
 
-/** 行ドロップ: 縦方向を三段（細い上下＝明示的に前後へ／太い中央＝ソース位置に応じて挿す） */
-const ROW_DND_TOP_FRAC = 0.25;
-const ROW_DND_BOTTOM_FRAC = 0.25;
+/**
+ * grid 内の Y で「どのデータ行の上にあるか」(0 .. rows-1)、rows は最終行の下外側。
+ */
+function rowTargetIndexFromPointerY(grid, clientY) {
+  const handleRow = grid.querySelector('tr.grid-col-handle-row');
+  const trs = [...grid.querySelectorAll('tr.grid-data-row')];
+  if (!trs.length) return 0;
+  const first = trs[0].getBoundingClientRect();
+  const last = trs[trs.length - 1].getBoundingClientRect();
+  const topBound = handleRow ? handleRow.getBoundingClientRect().bottom : first.top;
 
-function rowDropBand(clientY, rect) {
-  const t = rect.height <= 0 ? 0 : (clientY - rect.top) / rect.height;
-  if (t < ROW_DND_TOP_FRAC) return 'before';
-  if (t > 1 - ROW_DND_BOTTOM_FRAC) return 'after';
-  return 'middle';
+  if (clientY < topBound) return 0;
+  if (clientY > last.bottom) return trs.length;
+
+  for (let k = 0; k < trs.length; k++) {
+    const r = trs[k].getBoundingClientRect();
+    if (clientY >= r.top && clientY <= r.bottom) return k;
+  }
+  for (let k = 0; k < trs.length - 1; k++) {
+    const lo = trs[k].getBoundingClientRect().bottom;
+    const hi = trs[k + 1].getBoundingClientRect().top;
+    if (clientY > lo && clientY < hi) {
+      const mid = (lo + hi) / 2;
+      return clientY < mid ? k : k + 1;
+    }
+  }
+
+  return trs.length - 1;
 }
 
-/** @returns {number|null} insertBefore に渡す値。null は移動不要 */
-function computeRowInsertBefore(srcRi, tgtRi, band) {
-  if (band === 'before') return tgtRi;
-  if (band === 'after') return tgtRi + 1;
-  if (srcRi === tgtRi) return null;
-  if (srcRi < tgtRi) return tgtRi + 1;
-  return tgtRi;
+/**
+ * 列 DnD と同じ「target 行の位置に並べる」解釈。
+ * @returns {number|null}
+ */
+function resolveRowInsertFromTarget(from, targetRi) {
+  if (targetRi < 0 || targetRi > rows) return null;
+  if (targetRi === rows) return rows;
+  if (targetRi === from) return null;
+  return from < targetRi ? targetRi + 1 : targetRi;
 }
 
 
@@ -275,8 +296,7 @@ function initTableDnDDelegation() {
   grid.addEventListener('dragover', (e) => {
     if (!activeDnd) return;
     if (activeDnd.kind === 'row') {
-      const tr = e.target.closest('tr.grid-data-row');
-      if (!tr) {
+      if (!e.target.closest('#table-grid')) {
         clearDndIndicators(grid);
         return;
       }
@@ -285,12 +305,10 @@ function initTableDnDDelegation() {
         e.dataTransfer.dropEffect = 'move';
       } catch (_) {}
       clearDndIndicators(grid);
-      const ri = Number(tr.dataset.ri);
-      const rect = tr.getBoundingClientRect();
-      const band = rowDropBand(e.clientY, rect);
-      if (band === 'before') tr.classList.add('dnd-indicator-row-before');
-      else if (band === 'after') tr.classList.add('dnd-indicator-row-after');
-      else tr.classList.add('dnd-indicator-row-middle');
+      const targetRi = rowTargetIndexFromPointerY(grid, e.clientY);
+      const showRi = Math.min(targetRi, rows - 1);
+      const trShow = grid.querySelector(`tr.grid-data-row[data-ri="${showRi}"]`);
+      if (trShow) trShow.classList.add('dnd-indicator-row-middle');
       return;
     }
     if (activeDnd.kind !== 'col') return;
@@ -306,7 +324,6 @@ function initTableDnDDelegation() {
     const tgt = columnTargetIndexFromPointerX(grid, e.clientX);
     const indicatorCi = tgt < cols ? tgt : cols - 1;
     grid.querySelectorAll(`td[data-ci="${indicatorCi}"]`).forEach((td) => td.classList.add('dnd-indicator-col-band'));
-    grid.querySelectorAll(`td[data-ci="${indicatorCi}"]`).forEach((td) => td.classList.add('dnd-indicator-col-band'));
   });
 
   grid.addEventListener('drop', (e) => {
@@ -317,16 +334,10 @@ function initTableDnDDelegation() {
     clearDndIndicators(grid);
 
     if (activeDnd.kind === 'row') {
-      const tr = e.target.closest('tr.grid-data-row');
-      if (!tr) return;
       const srcRi = activeDnd.index;
-      const tgtRi = Number(tr.dataset.ri);
-      const rect = tr.getBoundingClientRect();
-      const band = rowDropBand(e.clientY, rect);
-      const insertBefore = computeRowInsertBefore(srcRi, tgtRi, band);
-      if (insertBefore !== null) {
-        moveRowToIndex(srcRi, insertBefore);
-      }
+      const targetRi = rowTargetIndexFromPointerY(grid, e.clientY);
+      const insertBefore = resolveRowInsertFromTarget(srcRi, targetRi);
+      if (insertBefore !== null) moveRowToIndex(srcRi, insertBefore);
       return;
     }
 
