@@ -24,8 +24,6 @@ const THEMES = {
     border: '#d0e8dc',
     font: `bold 14px ${FF_SANS}`,
     bodyFont: `14px ${FF_SANS}`,
-    linkAccentHeader: '#0d5fad',
-    linkAccentCell: '#0d5fad',
     codeBgHeader: 'rgba(0,0,0,0.08)',
     codeBgCell: 'rgba(0,0,0,0.07)',
     codeTextHeader: '#1a4040',
@@ -44,8 +42,6 @@ const THEMES = {
     border: '#2e2e38',
     font: `bold 14px ${FF_SANS}`,
     bodyFont: `14px ${FF_SANS}`,
-    linkAccentHeader: '#6ec8ff',
-    linkAccentCell: '#82bfff',
     codeBgHeader: 'rgba(255,255,255,0.10)',
     codeBgCell: 'rgba(255,255,255,0.09)',
     codeTextHeader: '#e6fff6',
@@ -64,8 +60,6 @@ const THEMES = {
     border: '#a8ddc0',
     font: `bold 14px ${FF_SANS}`,
     bodyFont: `14px ${FF_SANS}`,
-    linkAccentHeader: '#bde8ff',
-    linkAccentCell: '#0d5fad',
     codeBgHeader: 'rgba(255,255,255,0.20)',
     codeBgCell: 'rgba(0,0,0,0.06)',
     codeTextHeader: '#ffffff',
@@ -84,8 +78,6 @@ const THEMES = {
     border: '#a8c0e8',
     font: `bold 14px ${FF_SANS}`,
     bodyFont: `14px ${FF_SANS}`,
-    linkAccentHeader: '#9ad5ff',
-    linkAccentCell: '#0d5fad',
     codeBgHeader: 'rgba(255,255,255,0.20)',
     codeBgCell: 'rgba(0,0,0,0.06)',
     codeTextHeader: '#ffffff',
@@ -680,7 +672,6 @@ function mdResolveCanvasFont(theme, ri, run) {
 }
 
 function mdPickRunFill(theme, isHeader, run) {
-  if (run.link) return isHeader ? theme.linkAccentHeader : theme.linkAccentCell;
   if (run.code) return isHeader ? theme.codeTextHeader : theme.codeTextCell;
   return isHeader ? theme.headerText : theme.cellText;
 }
@@ -746,18 +737,6 @@ function mdDrawRichLine(ctx, theme, cx, textMidY, ri, runs, availW) {
     ctx.fillText(run.text, drawLocalX, 0);
 
     const m = ctx.measureText(run.text);
-
-    if (run.link) {
-      ctx.strokeStyle = mdPickRunFill(theme, isHeader, run);
-      ctx.lineWidth = 1;
-      ctx.globalAlpha = 0.9;
-      const uy = Math.max(m.actualBoundingBoxDescent, 3) + 1;
-      ctx.beginPath();
-      ctx.moveTo(drawLocalX, uy);
-      ctx.lineTo(drawLocalX + tw, uy);
-      ctx.stroke();
-      ctx.globalAlpha = 1;
-    }
 
     if (run.strike) {
       ctx.strokeStyle = mdPickStrikeColor(theme, isHeader);
