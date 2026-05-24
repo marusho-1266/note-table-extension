@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;700&family=DM+Mono:wght@400;500&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Noto+Sans+JP:wght@300;400;500;700&family=Noto+Sans+Mono:wght@400&display=swap');
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -102,6 +102,118 @@ select {
   padding: 5px 8px; cursor: pointer; outline: none;
 }
 select:focus { border-color: var(--accent); }
+
+.markdown-import-details {
+  margin-bottom: 14px;
+}
+
+.markdown-import-summary {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  list-style: none;
+  user-select: none;
+  outline: none;
+}
+.markdown-import-summary::-webkit-details-marker { display: none; }
+.markdown-import-summary::marker { content: ''; }
+
+.markdown-import-summary::before {
+  content: '';
+  width: 0;
+  height: 0;
+  border-left: 5px solid var(--muted);
+  border-top: 3.5px solid transparent;
+  border-bottom: 3.5px solid transparent;
+  transform: rotate(0deg);
+  transition: transform 0.15s ease;
+  flex-shrink: 0;
+  opacity: 0.85;
+}
+.markdown-import-details[open] > .markdown-import-summary::before {
+  transform: rotate(90deg);
+}
+
+.markdown-import-summary-label {
+  flex-shrink: 0;
+}
+
+.markdown-import-summary::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+  min-width: 0;
+}
+
+.markdown-import-summary:focus-visible {
+  border-radius: 4px;
+  box-shadow: 0 0 0 2px rgba(65, 217, 160, 0.45);
+}
+
+.markdown-import-summary:hover,
+.markdown-import-details[open] > .markdown-import-summary {
+  color: var(--text);
+}
+.markdown-import-summary:hover::before,
+.markdown-import-details[open] > .markdown-import-summary::before {
+  border-left-color: var(--accent);
+  opacity: 1;
+}
+
+.markdown-import-body {
+  padding-top: 8px;
+}
+
+.markdown-import {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.markdown-import textarea {
+  width: 100%;
+  min-height: 88px;
+  max-height: 200px;
+  padding: 8px 10px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text);
+  font-family: 'DM Mono', 'Noto Sans Mono', monospace;
+  font-size: 11px;
+  line-height: 1.45;
+  resize: vertical;
+  outline: none;
+}
+.markdown-import textarea:focus {
+  border-color: var(--accent);
+}
+.markdown-import textarea::placeholder {
+  color: var(--muted);
+  font-family: 'Noto Sans JP', sans-serif;
+  font-size: 11px;
+}
+
+.markdown-import-btn {
+  flex: 0 0 auto;
+  align-self: flex-end;
+  min-width: 100px;
+}
+
+.markdown-import-hint {
+  font-size: 10px;
+  color: var(--muted);
+  line-height: 1.4;
+  margin-bottom: 0;
+}
 
 .table-editor {
   background: var(--surface2); border: 1px solid var(--border);

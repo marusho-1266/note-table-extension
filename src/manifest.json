@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "note 表インサーター",
-  "version": "0.3",
+  "version": "0.4",
   "description": "noteの記事に美しいデータ比較表を画像として貼り付けられるツール",
   "permissions": ["clipboardWrite"],
   "action": {
